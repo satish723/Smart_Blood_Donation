@@ -19,10 +19,8 @@ export const sendEmail = async ({ to, subject, text, html }) => {
       textContent: text,
     });
 
-    console.log("📩 Brevo response:", response);
-    console.log(`✅ Email SENT to: ${to}`);
   } catch (error) {
-    console.error("❌ Brevo error:", error.response?.body || error);
+    
     throw new Error("Email sending failed");
   }
 };

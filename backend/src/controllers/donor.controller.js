@@ -5,7 +5,7 @@ import { Donor } from "../models/donor.model.js";
 import { ApiError } from "../utils/apiError.js";
 
 export const registerDonor = asyncHandler(async (req, res) => {
-    console.log("🔥 registerDonor controller called");
+  
 
     const {
         name,
@@ -17,7 +17,6 @@ export const registerDonor = asyncHandler(async (req, res) => {
         password
     } = req.body;
 
-    console.log("Received donor email:", email);
 
     if (!name || !email || !age || !bloodGroup || !location || !contactNumber || !password) {
         throw new ApiError(400, "All fields are required");
@@ -39,8 +38,6 @@ export const registerDonor = asyncHandler(async (req, res) => {
         password
     });
 
-    console.log("✅ Donor saved successfully!");
-    console.log("Donor ID:", donor._id);
 
     res.status(201).json(
         new ApiResponse(

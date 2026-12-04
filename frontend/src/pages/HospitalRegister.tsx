@@ -98,10 +98,7 @@ const HospitalRegister: React.FC = () => {
         }
       );
 
-      console.log(
-        'Hospital registration response:',
-        response.data
-      );
+     
 
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userType', 'hospital');
@@ -111,9 +108,7 @@ const HospitalRegister: React.FC = () => {
       navigate('/hospital/dashboard');
 
     } catch (error: any) {
-      console.error('Hospital registration failed:', error);
-      console.error('Response:', error.response?.data);
-
+     
       alert(
         error.response?.data?.message ||
         error.message ||

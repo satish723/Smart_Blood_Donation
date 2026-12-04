@@ -291,11 +291,9 @@ const HospitalDashboard: React.FC = () => {
       );
 
     } catch (error) {
-      console.error('Blood request error:', error);
-
+     
       if (axios.isAxiosError(error)) {
-        console.error('Backend response:', error.response?.data);
-
+        
         alert(
           error.response?.data?.message ||
           'Failed to submit blood request. Please try again.'

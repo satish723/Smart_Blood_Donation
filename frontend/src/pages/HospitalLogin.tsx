@@ -65,8 +65,7 @@ const HospitalLogin: React.FC = () => {
         }
       );
 
-      console.log('Hospital login response:', response.data);
-
+      
       const result = response.data?.data;
 
       if (!result?.token || !result?.hospital) {
@@ -91,11 +90,9 @@ const HospitalLogin: React.FC = () => {
       navigate('/hospital/dashboard');
 
     } catch (error: unknown) {
-      console.error('Hospital login failed:', error);
-
+     
       if (axios.isAxiosError(error)) {
-        console.error('Backend response:', error.response?.data);
-
+        
         alert(
           error.response?.data?.message ||
           'Login failed. Please check your credentials.'

@@ -66,7 +66,7 @@ const DonorLogin: React.FC = () => {
         }
       );
 
-      console.log('Donor login response:', response.data);
+     
 
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userType', 'donor');
@@ -76,9 +76,7 @@ const DonorLogin: React.FC = () => {
       navigate('/donor/dashboard');
 
     } catch (error: any) {
-      console.error('Donor login failed:', error);
-      console.error('Response:', error.response?.data);
-
+      
       alert(
         error.response?.data?.message ||
         error.message ||

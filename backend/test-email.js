@@ -12,7 +12,5 @@ try {
     html: "<h2>BloodLink Email Test</h2><p>Email sending is working successfully!</p>",
   });
 
-  console.log("Test completed successfully!");
 } catch (error) {
-  console.error("Test failed:", error.message);
 }

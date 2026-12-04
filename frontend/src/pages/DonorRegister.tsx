@@ -79,8 +79,6 @@ const handleSubmit = async (e: React.FormEvent) => {
       }
     );
 
-    console.log("Registration response:", response.data);
-
     localStorage.setItem('isLoggedIn', 'true');
     localStorage.setItem('userType', 'donor');
 
@@ -88,10 +86,7 @@ const handleSubmit = async (e: React.FormEvent) => {
     navigate('/donor/dashboard');
 
   } catch (error: any) {
-  console.error("Full registration error:", error);
-  console.error("Response data:", error.response?.data);
-  console.error("Status:", error.response?.status);
-
+  
   alert(
     error.response?.data?.message ||
     error.message ||

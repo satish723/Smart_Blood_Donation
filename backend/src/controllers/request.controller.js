@@ -33,7 +33,7 @@ export const createBloodRequest = asyncHandler(async (req, res) => {
         bloodGroup: bloodGroup,
     }).select("-password -refreshToken");
 
-    console.log(`Matching donors found: ${donors.length}`);
+    
 
     // Send emails to all matching donors
     const emailResults = await Promise.allSettled(
@@ -72,9 +72,6 @@ BloodLink`,
     ).length;
 
     const emailsFailed = emailResults.length - emailsSent;
-
-    console.log(`Emails sent: ${emailsSent}`);
-    console.log(`Emails failed: ${emailsFailed}`);
 
     return res.status(201).json(
     new ApiResponse(
