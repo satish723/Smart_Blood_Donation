@@ -46,67 +46,73 @@ const HospitalLogin: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+
+const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!validateForm()) return;
 
     try {
-      setLoading(true);
+        setLoading(true);
 
-      const response = await axios.post(
-        'https://smart-blood-donation-3wc8.onrender.com/hospitals/login',
-        {
-          email: formData.email,
-          password: formData.password
-        },
-        {
-          withCredentials: true
+        const response = await axios.post(
+            'https://smart-blood-donation-3wc8.onrender.com/hospitals/login',
+            {
+                email: formData.email,
+                password: formData.password
+            },
+            {
+                withCredentials: true
+            }
+        );
+
+        const result = response.data?.data;
+        const hospital = result?.hospital;
+        const token = result?.token;
+
+        if (!hospital || !token) {
+            console.error('Invalid hospital login response:', response.data);
+            throw new Error('Hospital information or token missing from server response');
         }
-      );
 
-      
-      const result = response.data?.data;
+        const hospitalData = {
+            id: hospital._id,
+            hospitalName: hospital.name,
+            email: hospital.email,
+            phone: hospital.contactNumber,
+            address: hospital.location,
+            registeredAt: hospital.createdAt || new Date().toISOString(),
+            status: hospital.status || 'Active',
+            verificationStatus: hospital.verificationStatus || 'pending'
+        };
 
-      if (!result?.token || !result?.hospital) {
-        throw new Error('Invalid login response from server');
-      }
+        localStorage.setItem('hospitalToken', token);
+        localStorage.setItem('hospitalData', JSON.stringify(hospitalData));
+        localStorage.setItem('isLoggedIn', 'true');
+        localStorage.setItem('userType', 'hospital');
 
-      const { token, hospital } = result;
+        alert('Login successful!');
 
-      localStorage.setItem('hospitalToken', token);
-
-      localStorage.setItem(
-        'hospitalData',
-        JSON.stringify({
-          ...hospital,
-          hospitalName: hospital.name
-        })
-      );
-
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('userType', 'hospital');
-
-      navigate('/hospital/dashboard');
+        navigate('/hospital/dashboard', { replace: true });
 
     } catch (error: unknown) {
-     
-      if (axios.isAxiosError(error)) {
-        
-        alert(
-          error.response?.data?.message ||
-          'Login failed. Please check your credentials.'
-        );
-      } else if (error instanceof Error) {
-        alert(error.message);
-      } else {
-        alert('Login failed. Please try again.');
-      }
+        console.error('Hospital login error:', error);
 
+        if (axios.isAxiosError(error)) {
+            alert(
+                error.response?.data?.message ||
+                'Login failed. Please check your credentials.'
+            );
+        } else if (error instanceof Error) {
+            alert(error.message);
+        } else {
+            alert('Login failed. Please try again.');
+        }
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  };
+};
+
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">

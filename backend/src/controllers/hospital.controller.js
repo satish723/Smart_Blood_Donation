@@ -64,6 +64,7 @@ export const registerHospital = asyncHandler(async (req, res) => {
 });
 
 
+
 export const loginHospital = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
 
@@ -82,30 +83,32 @@ export const loginHospital = asyncHandler(async (req, res) => {
     hospital.token = token;
     await hospital.save();
 
-    const options = {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax"
-    };
-
     const hospitalData = hospital.toObject();
 
     delete hospitalData.password;
     delete hospitalData.token;
+    delete hospitalData.refreshToken;
+
+    const options = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "none"
+    };
 
     res.status(200)
-    .cookie("hospitalToken", token, options)
-    .json(
-        new ApiResponse(
-            200,
-            {
-                hospital: hospitalData,
-                token
-            },
-            "Hospital logged in successfully"
-        )
-    );
+        .cookie("hospitalToken", token, options)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    hospital: hospitalData,
+                    token
+                },
+                "Hospital logged in successfully"
+            )
+        );
 });
+
 
 
 export const logOutHospital = asyncHandler(async (req, res) => {

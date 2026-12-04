@@ -48,8 +48,13 @@ export const registerDonor = asyncHandler(async (req, res) => {
     );
 });
 
+
 export const loginDonor = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
+
+    if (!email || !password) {
+        throw new ApiError(400, "Email and password are required");
+    }
 
     const donor = await Donor.findOne({ email });
 
@@ -62,6 +67,12 @@ export const loginDonor = asyncHandler(async (req, res) => {
     donor.token = token;
     await donor.save();
 
+    const donorData = donor.toObject();
+
+    delete donorData.password;
+    delete donorData.token;
+    delete donorData.refreshToken;
+
     const options = {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -71,12 +82,17 @@ export const loginDonor = asyncHandler(async (req, res) => {
     res.status(200)
         .cookie("token", token, options)
         .json(
-            new ApiResponse(200, "Donor logged in successfully", {
-                donor,
-                token
-            })
+            new ApiResponse(
+                200,
+                {
+                    donor: donorData,
+                    token
+                },
+                "Donor logged in successfully"
+            )
         );
 });
+
 
 export const logOutDonor = asyncHandler(async (req, res) => {
     const donor = req.donor;

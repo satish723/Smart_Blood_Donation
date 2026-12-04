@@ -47,46 +47,75 @@ const DonorLogin: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+ 
+const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!validateForm()) return;
 
     try {
-      setLoading(true);
+        setLoading(true);
 
-      const response = await axios.post(
-        'https://smart-blood-donation-3wc8.onrender.com/users/login',
-        {
-          email: formData.email,
-          password: formData.password
-        },
-        {
-          withCredentials: true
+        const response = await axios.post(
+            'https://smart-blood-donation-3wc8.onrender.com/users/login',
+            {
+                email: formData.email,
+                password: formData.password
+            },
+            {
+                withCredentials: true
+            }
+        );
+
+        const result = response.data?.data;
+        const donor = result?.donor;
+        const token = result?.token;
+
+        if (!donor || !token) {
+            console.error('Invalid donor login response:', response.data);
+            throw new Error('Donor information or token missing from server response');
         }
-      );
 
-     
+        const donorData = {
+            id: donor._id,
+            fullName: donor.name,
+            email: donor.email,
+            phone: donor.contactNumber,
+            address: donor.location,
+            bloodGroup: donor.bloodGroup,
+            age: donor.age,
+            gender: donor.gender || '',
+            registeredAt: donor.createdAt || new Date().toISOString(),
+            status: donor.status || 'Active'
+        };
 
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('userType', 'donor');
+        localStorage.setItem('donorToken', token);
+        localStorage.setItem('donorData', JSON.stringify(donorData));
+        localStorage.setItem('isLoggedIn', 'true');
+        localStorage.setItem('userType', 'donor');
 
-      alert('Login successful!');
+        alert('Login successful!');
 
-      navigate('/donor/dashboard');
+        navigate('/donor/dashboard', { replace: true });
 
-    } catch (error: any) {
-      
-      alert(
-        error.response?.data?.message ||
-        error.message ||
-        'Login failed. Please try again.'
-      );
+    } catch (error: unknown) {
+        console.error('Donor login error:', error);
 
+        if (axios.isAxiosError(error)) {
+            alert(
+                error.response?.data?.message ||
+                'Login failed. Please check your credentials.'
+            );
+        } else if (error instanceof Error) {
+            alert(error.message);
+        } else {
+            alert('Login failed. Please try again.');
+        }
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  };
+};
+
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
