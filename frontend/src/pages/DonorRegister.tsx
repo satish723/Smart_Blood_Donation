@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { User, Mail, Phone, MapPin, Calendar, UserCheck } from 'lucide-react';
-
+import axios from 'axios';
 const DonorRegister: React.FC = () => {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
@@ -46,7 +46,7 @@ const DonorRegister: React.FC = () => {
     if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Valid email is required';
     }
-    if(formData.password.trim().length<6) newErrors.passwor = 'password must be more than 6 charcters';
+    if (formData.password.trim().length < 6) newErrors.password = 'Password must be at least 6 characters';
     if (!formData.phone || !/^\+?[\d\s\-\(\)]{10,}$/.test(formData.phone)) {
       newErrors.phone = 'Valid phone number is required';
     }
@@ -56,26 +56,51 @@ const DonorRegister: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (validateForm()) {
-      // Store donor data in localStorage (simulating backend)
-      const donorData = {
-        ...formData,
-        id: Date.now().toString(),
-        registeredAt: new Date().toISOString(),
-        status: 'active'
-      };
-      
-      localStorage.setItem('donorData', JSON.stringify(donorData));
-      localStorage.setItem('isLoggedIn', 'true');
-      localStorage.setItem('userType', 'donor');
-      
-      alert('Registration successful! Redirecting to dashboard...');
-      navigate('/donor/dashboard');
-    }
-  };
+  
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!validateForm()) return;
+
+  try {
+    const response = await axios.post(
+      'http://localhost:5000/users/register',
+      {
+        name: formData.fullName,
+        email: formData.email,
+        age: Number(formData.age),
+        bloodGroup: formData.bloodGroup,
+        location: formData.address,
+        contactNumber: formData.phone,
+        password: formData.password
+      },
+      {
+        withCredentials: true
+      }
+    );
+
+    console.log("Registration response:", response.data);
+
+    localStorage.setItem('isLoggedIn', 'true');
+    localStorage.setItem('userType', 'donor');
+
+    alert('Registration successful!');
+    navigate('/donor/dashboard');
+
+  } catch (error: any) {
+  console.error("Full registration error:", error);
+  console.error("Response data:", error.response?.data);
+  console.error("Status:", error.response?.status);
+
+  alert(
+    error.response?.data?.message ||
+    error.message ||
+    "Registration failed"
+  );
+
+  }
+};
+
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">

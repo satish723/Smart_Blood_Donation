@@ -1,6 +1,11 @@
+
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Mail, Phone, MapPin, LogOut, Heart, Clock, CheckCircle, AlertCircle, Search, User, Filter } from 'lucide-react';
+import {
+  Building2, Mail, Phone, MapPin, LogOut, Heart, Clock,
+  CheckCircle, AlertCircle, Search, User, Filter
+} from 'lucide-react';
+import axios from 'axios';
 
 interface HospitalData {
   id: string;
@@ -42,14 +47,18 @@ interface Donor {
 
 const HospitalDashboard: React.FC = () => {
   const navigate = useNavigate();
+
   const [hospitalData, setHospitalData] = useState<HospitalData | null>(null);
   const [bloodRequests, setBloodRequests] = useState<BloodRequest[]>([]);
   const [activeTab, setActiveTab] = useState<'search' | 'request' | 'history'>('search');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [searchFilters, setSearchFilters] = useState({
     bloodGroup: '',
     location: '',
     availability: ''
   });
+
   const [newRequest, setNewRequest] = useState({
     bloodGroup: '',
     quantity: '',
@@ -59,7 +68,6 @@ const HospitalDashboard: React.FC = () => {
     contactPhone: ''
   });
 
-  // Example donor data
   const [donors] = useState<Donor[]>([
     {
       id: '1',
@@ -180,23 +188,22 @@ const HospitalDashboard: React.FC = () => {
   const availabilityOptions = ['Available', 'Not Available', 'Recently Donated'];
 
   useEffect(() => {
-    // Check if user is logged in
     const isLoggedIn = localStorage.getItem('isLoggedIn');
     const userType = localStorage.getItem('userType');
-    
+
     if (!isLoggedIn || userType !== 'hospital') {
       navigate('/hospital/login');
       return;
     }
 
-    // Load hospital data
     const storedHospitalData = localStorage.getItem('hospitalData');
+
     if (storedHospitalData) {
       setHospitalData(JSON.parse(storedHospitalData));
     }
 
-    // Load existing blood requests
     const storedRequests = localStorage.getItem('bloodRequests');
+
     if (storedRequests) {
       setBloodRequests(JSON.parse(storedRequests));
     }
@@ -205,60 +212,126 @@ const HospitalDashboard: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('userType');
+    localStorage.removeItem('hospitalToken');
+    localStorage.removeItem('hospitalData');
     navigate('/');
   };
 
-  const handleRequestSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!newRequest.bloodGroup || !newRequest.quantity || !newRequest.patientName || 
-        !newRequest.contactPerson || !newRequest.contactPhone) {
+
+    if (
+      !newRequest.bloodGroup ||
+      !newRequest.quantity ||
+      !newRequest.patientName ||
+      !newRequest.contactPerson ||
+      !newRequest.contactPhone
+    ) {
       alert('Please fill in all required fields');
       return;
     }
 
-    const request: BloodRequest = {
-      id: Date.now().toString(),
-      ...newRequest,
-      quantity: parseInt(newRequest.quantity),
-      requestedAt: new Date().toISOString(),
-      status: 'Pending'
-    };
+    const token = localStorage.getItem('hospitalToken');
 
-    const updatedRequests = [request, ...bloodRequests];
-    setBloodRequests(updatedRequests);
-    localStorage.setItem('bloodRequests', JSON.stringify(updatedRequests));
+    if (!token) {
+      alert('Hospital authentication token not found. Please log in again.');
+      navigate('/hospital/login');
+      return;
+    }
 
-    // Reset form
-    setNewRequest({
-      bloodGroup: '',
-      quantity: '',
-      urgency: 'Normal',
-      patientName: '',
-      contactPerson: '',
-      contactPhone: ''
-    });
+    try {
+      setIsSubmitting(true);
 
-    alert('Blood request submitted successfully!');
+      const response = await axios.post(
+        'http://localhost:5000/requests/',
+        {
+          bloodGroup: newRequest.bloodGroup,
+          quantity: Number(newRequest.quantity)
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const result = response.data.data;
+
+      const request: BloodRequest = {
+        id: result.request._id,
+        bloodGroup: result.request.bloodGroup,
+        quantity: result.request.quantity,
+        urgency: newRequest.urgency,
+        patientName: newRequest.patientName,
+        contactPerson: newRequest.contactPerson,
+        contactPhone: newRequest.contactPhone,
+        requestedAt: result.request.createdAt,
+        status: 'Pending'
+      };
+
+      const updatedRequests = [request, ...bloodRequests];
+
+      setBloodRequests(updatedRequests);
+      localStorage.setItem('bloodRequests', JSON.stringify(updatedRequests));
+
+      setNewRequest({
+        bloodGroup: '',
+        quantity: '',
+        urgency: 'Normal',
+        patientName: '',
+        contactPerson: '',
+        contactPhone: ''
+      });
+
+      alert(
+        `Blood request submitted successfully!\n\n` +
+        `Matching donors: ${result.matchingDonors}\n` +
+        `Emails sent: ${result.emailsSent}\n` +
+        `Emails failed: ${result.emailsFailed}`
+      );
+
+    } catch (error) {
+      console.error('Blood request error:', error);
+
+      if (axios.isAxiosError(error)) {
+        console.error('Backend response:', error.response?.data);
+
+        alert(
+          error.response?.data?.message ||
+          'Failed to submit blood request. Please try again.'
+        );
+      } else {
+        alert('Something went wrong.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleContactDonor = (donor: Donor) => {
     if (donor.availability === 'Recently Donated') {
-      alert(`${donor.fullName} has recently donated and may not be eligible yet. Last donation: ${new Date(donor.lastDonation).toLocaleDateString()}`);
+      alert(
+        `${donor.fullName} has recently donated and may not be eligible yet. Last donation: ${new Date(donor.lastDonation).toLocaleDateString()}`
+      );
       return;
     }
-    
+
     const message = `Hello ${donor.fullName}, we have an urgent need for ${searchFilters.bloodGroup || 'blood'} donation at ${hospitalData?.hospitalName}. Please contact us at ${hospitalData?.phone} if you're available to help save a life.`;
-    
-    // Simulate sending message
+
     alert(`Contact request sent to ${donor.fullName}!\n\nMessage: ${message}`);
   };
 
   const filteredDonors = donors.filter(donor => {
-    const matchesBloodGroup = !searchFilters.bloodGroup || donor.bloodGroup === searchFilters.bloodGroup;
-    const matchesLocation = !searchFilters.location || donor.address.toLowerCase().includes(searchFilters.location.toLowerCase());
-    const matchesAvailability = !searchFilters.availability || donor.availability === searchFilters.availability;
-    
+    const matchesBloodGroup =
+      !searchFilters.bloodGroup || donor.bloodGroup === searchFilters.bloodGroup;
+
+    const matchesLocation =
+      !searchFilters.location ||
+      donor.address.toLowerCase().includes(searchFilters.location.toLowerCase());
+
+    const matchesAvailability =
+      !searchFilters.availability || donor.availability === searchFilters.availability;
+
     return matchesBloodGroup && matchesLocation && matchesAvailability;
   });
 
@@ -301,26 +374,26 @@ const HospitalDashboard: React.FC = () => {
     );
   }
 
-  const registrationDate = new Date(hospitalData.registeredAt).toLocaleDateString();
-
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
+
         <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
             <div className="flex items-center space-x-4 mb-4 sm:mb-0">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
                 <Building2 className="w-8 h-8 text-blue-600" />
               </div>
+
               <div>
                 <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">
                   {hospitalData.hospitalName}
                 </h1>
+
                 <div className="flex items-center space-x-2 mt-1">
                   <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    hospitalData.verificationStatus === 'verified' 
-                      ? 'bg-green-100 text-green-800' 
+                    hospitalData.verificationStatus === 'verified'
+                      ? 'bg-green-100 text-green-800'
                       : 'bg-yellow-100 text-yellow-800'
                   }`}>
                     {hospitalData.verificationStatus === 'verified' ? (
@@ -338,6 +411,7 @@ const HospitalDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+
             <button
               onClick={handleLogout}
               className="flex items-center space-x-2 px-4 py-2 text-gray-600 hover:text-blue-600 transition-colors"
@@ -348,7 +422,6 @@ const HospitalDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Tab Navigation */}
         <div className="bg-white rounded-lg shadow-lg mb-8">
           <div className="border-b border-gray-200">
             <nav className="-mb-px flex space-x-8 px-6">
@@ -363,6 +436,7 @@ const HospitalDashboard: React.FC = () => {
                 <Search className="w-4 h-4 inline mr-2" />
                 Search Donors
               </button>
+
               <button
                 onClick={() => setActiveTab('request')}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
@@ -374,6 +448,7 @@ const HospitalDashboard: React.FC = () => {
                 <Heart className="w-4 h-4 inline mr-2" />
                 Request Blood
               </button>
+
               <button
                 onClick={() => setActiveTab('history')}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
@@ -389,13 +464,14 @@ const HospitalDashboard: React.FC = () => {
           </div>
 
           <div className="p-6">
-            {/* Search Donors Tab */}
+
             {activeTab === 'search' && (
               <div>
                 <div className="mb-6">
-                  <h2 className="text-xl font-bold text-gray-900 mb-4">Find Blood Donors</h2>
-                  
-                  {/* Search Filters */}
+                  <h2 className="text-xl font-bold text-gray-900 mb-4">
+                    Find Blood Donors
+                  </h2>
+
                   <div className="bg-gray-50 p-4 rounded-lg mb-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
@@ -403,6 +479,7 @@ const HospitalDashboard: React.FC = () => {
                           <Filter className="w-4 h-4 inline mr-1" />
                           Blood Group
                         </label>
+
                         <select
                           value={searchFilters.bloodGroup}
                           onChange={(e) => setSearchFilters(prev => ({ ...prev, bloodGroup: e.target.value }))}
@@ -420,6 +497,7 @@ const HospitalDashboard: React.FC = () => {
                           <MapPin className="w-4 h-4 inline mr-1" />
                           Location
                         </label>
+
                         <input
                           type="text"
                           value={searchFilters.location}
@@ -433,6 +511,7 @@ const HospitalDashboard: React.FC = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Availability
                         </label>
+
                         <select
                           value={searchFilters.availability}
                           onChange={(e) => setSearchFilters(prev => ({ ...prev, availability: e.target.value }))}
@@ -447,20 +526,21 @@ const HospitalDashboard: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Donors List */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {filteredDonors.map((donor) => (
+                    {filteredDonors.map(donor => (
                       <div key={donor.id} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow">
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center space-x-3">
                             <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
                               <User className="w-6 h-6 text-red-600" />
                             </div>
+
                             <div>
                               <h3 className="font-semibold text-gray-900">{donor.fullName}</h3>
                               <p className="text-sm text-gray-600">{donor.age} years, {donor.gender}</p>
                             </div>
                           </div>
+
                           <div className="text-right">
                             <span className="text-2xl font-bold text-red-600">{donor.bloodGroup}</span>
                             <p className="text-xs text-gray-500">{donor.distance} away</p>
@@ -472,10 +552,12 @@ const HospitalDashboard: React.FC = () => {
                             <Phone className="w-4 h-4 mr-2" />
                             {donor.phone}
                           </div>
+
                           <div className="flex items-center text-sm text-gray-600">
                             <Mail className="w-4 h-4 mr-2" />
                             {donor.email}
                           </div>
+
                           <div className="flex items-center text-sm text-gray-600">
                             <MapPin className="w-4 h-4 mr-2" />
                             {donor.address}
@@ -487,6 +569,7 @@ const HospitalDashboard: React.FC = () => {
                             <span className="text-gray-600">Total Donations: </span>
                             <span className="font-semibold text-green-600">{donor.totalDonations}</span>
                           </div>
+
                           <div className="text-sm">
                             <span className="text-gray-600">Last Donation: </span>
                             <span className="font-semibold">{new Date(donor.lastDonation).toLocaleDateString()}</span>
@@ -497,6 +580,7 @@ const HospitalDashboard: React.FC = () => {
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getAvailabilityColor(donor.availability)}`}>
                             {donor.availability}
                           </span>
+
                           <button
                             onClick={() => handleContactDonor(donor)}
                             className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -524,17 +608,17 @@ const HospitalDashboard: React.FC = () => {
               </div>
             )}
 
-            {/* Request Blood Tab */}
             {activeTab === 'request' && (
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-6">Request Blood</h2>
-                
+
                 <form onSubmit={handleRequestSubmit} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Blood Group *
                       </label>
+
                       <select
                         value={newRequest.bloodGroup}
                         onChange={(e) => setNewRequest(prev => ({ ...prev, bloodGroup: e.target.value }))}
@@ -552,6 +636,7 @@ const HospitalDashboard: React.FC = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Quantity (Units) *
                       </label>
+
                       <input
                         type="number"
                         min="1"
@@ -568,6 +653,7 @@ const HospitalDashboard: React.FC = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Urgency Level
                     </label>
+
                     <select
                       value={newRequest.urgency}
                       onChange={(e) => setNewRequest(prev => ({ ...prev, urgency: e.target.value }))}
@@ -583,6 +669,7 @@ const HospitalDashboard: React.FC = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Patient Name *
                     </label>
+
                     <input
                       type="text"
                       value={newRequest.patientName}
@@ -598,6 +685,7 @@ const HospitalDashboard: React.FC = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Contact Person *
                       </label>
+
                       <input
                         type="text"
                         value={newRequest.contactPerson}
@@ -612,6 +700,7 @@ const HospitalDashboard: React.FC = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Contact Phone *
                       </label>
+
                       <input
                         type="tel"
                         value={newRequest.contactPhone}
@@ -625,64 +714,58 @@ const HospitalDashboard: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="w-full bg-red-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-red-700 transition-colors focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                    disabled={isSubmitting}
+                    className="w-full bg-red-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:opacity-50"
                   >
-                    Submit Blood Request
+                    {isSubmitting ? 'Submitting...' : 'Submit Blood Request'}
                   </button>
                 </form>
               </div>
             )}
 
-            {/* Request History Tab */}
             {activeTab === 'history' && (
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-6">Request History</h2>
-                
+
                 {bloodRequests.length > 0 ? (
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
                       <thead className="bg-gray-50">
                         <tr>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Date
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Blood Group
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Quantity
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Patient
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Urgency
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Status
-                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Blood Group</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Patient</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Urgency</th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                         </tr>
                       </thead>
+
                       <tbody className="bg-white divide-y divide-gray-200">
-                        {bloodRequests.map((request) => (
+                        {bloodRequests.map(request => (
                           <tr key={request.id}>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {new Date(request.requestedAt).toLocaleDateString()}
                             </td>
+
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-red-600">
                               {request.bloodGroup}
                             </td>
+
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {request.quantity} units
                             </td>
+
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {request.patientName}
                             </td>
+
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getUrgencyColor(request.urgency)}`}>
                                 {request.urgency}
                               </span>
                             </td>
+
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(request.status)}`}>
                                 {request.status}
@@ -705,9 +788,9 @@ const HospitalDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Quick Stats Sidebar */}
         <div className="bg-white rounded-lg shadow-lg p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Hospital Information</h3>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="text-center">
               <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -716,7 +799,7 @@ const HospitalDashboard: React.FC = () => {
               <p className="text-sm text-gray-600">Hospital</p>
               <p className="font-semibold text-gray-900">{hospitalData.hospitalName}</p>
             </div>
-            
+
             <div className="text-center">
               <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
                 <Heart className="w-6 h-6 text-green-600" />
@@ -724,7 +807,7 @@ const HospitalDashboard: React.FC = () => {
               <p className="text-sm text-gray-600">Total Requests</p>
               <p className="font-semibold text-green-600">{bloodRequests.length}</p>
             </div>
-            
+
             <div className="text-center">
               <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-2">
                 <Clock className="w-6 h-6 text-yellow-600" />
@@ -734,7 +817,7 @@ const HospitalDashboard: React.FC = () => {
                 {bloodRequests.filter(req => req.status === 'Pending').length}
               </p>
             </div>
-            
+
             <div className="text-center">
               <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-2">
                 <Search className="w-6 h-6 text-red-600" />

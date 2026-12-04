@@ -15,4 +15,10 @@ app.use(cookieParser())
 import userRoute from "./routes/donor.route.js"
 app.use("/users", userRoute)
 
+import hospitalRoute from "./routes/hospital.route.js";
+app.use("/hospitals", hospitalRoute);
+
+import requestRoute from "./routes/request.route.js";
+app.use("/requests", requestRoute);
+
 export default app
