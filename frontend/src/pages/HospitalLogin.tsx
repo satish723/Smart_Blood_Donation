@@ -55,7 +55,7 @@ const HospitalLogin: React.FC = () => {
       setLoading(true);
 
       const response = await axios.post(
-        'http://localhost:5000/hospitals/login',
+        'https://smart-blood-donation-3wc8.onrender.com/hospitals/login',
         {
           email: formData.email,
           password: formData.password

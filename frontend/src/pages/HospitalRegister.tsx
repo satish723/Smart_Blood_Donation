@@ -84,7 +84,7 @@ const HospitalRegister: React.FC = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/hospitals/register',
+        'https://smart-blood-donation-3wc8.onrender.com/hospitals/register',
         {
           name: formData.hospitalName,
           email: formData.email,

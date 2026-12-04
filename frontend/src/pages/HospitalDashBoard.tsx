@@ -243,7 +243,7 @@ const HospitalDashboard: React.FC = () => {
       setIsSubmitting(true);
 
       const response = await axios.post(
-        'http://localhost:5000/requests/',
+        'https://smart-blood-donation-3wc8.onrender.com/requests/',
         {
           bloodGroup: newRequest.bloodGroup,
           quantity: Number(newRequest.quantity)

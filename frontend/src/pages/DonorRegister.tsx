@@ -64,7 +64,7 @@ const handleSubmit = async (e: React.FormEvent) => {
 
   try {
     const response = await axios.post(
-      'http://localhost:5000/users/register',
+      'https://smart-blood-donation-3wc8.onrender.com/users/register',
       {
         name: formData.fullName,
         email: formData.email,
