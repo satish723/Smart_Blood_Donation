@@ -7,6 +7,7 @@ const HospitalRegister: React.FC = () => {
   const [formData, setFormData] = useState({
     hospitalName: '',
     email: '',
+    password: '',
     phone: '',
     address: ''
   });
@@ -34,6 +35,7 @@ const HospitalRegister: React.FC = () => {
     if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Valid email is required';
     }
+    if(formData.password.trim().length<6) newErrors.password='Password must be greater than 5 characters';
     if (!formData.phone || !/^\+?[\d\s\-\(\)]{10,}$/.test(formData.phone)) {
       newErrors.phone = 'Valid phone number is required';
     }
@@ -119,8 +121,27 @@ const HospitalRegister: React.FC = () => {
                 />
                 {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
               </div>
-
               <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                <Building2 className="w-4 h-4 inline mr-2" />
+                Password 
+              </label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleInputChange}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                  errors.password ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="Enter Password"
+              />
+              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
+            </div>
+              
+            </div>
+            <div>
                 <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
                   <Phone className="w-4 h-4 inline mr-2" />
                   Phone Number
@@ -138,8 +159,6 @@ const HospitalRegister: React.FC = () => {
                 />
                 {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
               </div>
-            </div>
-
             {/* Address */}
             <div>
               <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">

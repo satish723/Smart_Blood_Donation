@@ -10,6 +10,7 @@ const DonorRegister: React.FC = () => {
     gender: '',
     bloodGroup: '',
     email: '',
+    password:'',
     phone: '',
     address: ''
   });
@@ -45,6 +46,7 @@ const DonorRegister: React.FC = () => {
     if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Valid email is required';
     }
+    if(formData.password.trim().length<6) newErrors.passwor = 'password must be more than 6 charcters';
     if (!formData.phone || !/^\+?[\d\s\-\(\)]{10,}$/.test(formData.phone)) {
       newErrors.phone = 'Valid phone number is required';
     }
@@ -217,7 +219,25 @@ const DonorRegister: React.FC = () => {
                 {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
               </div>
             </div>
-
+            {/* password */}
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                <User className="w-4 h-4 inline mr-2" />
+                password
+              </label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                value={formData.password}
+                onChange={handleInputChange}
+                className={`w-full px-4 py-3 border  rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 ${
+                  errors.password ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="Enter your password"
+              />
+              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
+            </div>
             {/* Address */}
             <div>
               <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">
