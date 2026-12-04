@@ -8,7 +8,7 @@ import DonorLogin from './pages/DonorLogin';
 import DonorDashboard from './pages/DonorDashboard';
 import HospitalRegister from './pages/HospitalRegister';
 import HospitalLogin from './pages/HospitalLogin';
-import HospitalDashboard from './pages/HospitalDashboard';
+import HospitalDashboard from './pages/HospitalDashBoard';
 
 export default function App() {
   return (
