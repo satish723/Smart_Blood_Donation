@@ -8,7 +8,8 @@ import {
 import axios from 'axios';
 
 interface HospitalData {
-  id: string;
+  id?: string;
+  _id?: string;
   hospitalName: string;
   email: string;
   phone: string;
@@ -45,11 +46,15 @@ interface Donor {
   distance: string;
 }
 
+const API_URL = 'https://smart-blood-donation-3wc8.onrender.com';
+
 const HospitalDashboard: React.FC = () => {
   const navigate = useNavigate();
 
   const [hospitalData, setHospitalData] = useState<HospitalData | null>(null);
   const [bloodRequests, setBloodRequests] = useState<BloodRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+
   const [activeTab, setActiveTab] = useState<'search' | 'request' | 'history'>('search');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -188,24 +193,47 @@ const HospitalDashboard: React.FC = () => {
   const availabilityOptions = ['Available', 'Not Available', 'Recently Donated'];
 
   useEffect(() => {
-    const isLoggedIn = localStorage.getItem('isLoggedIn');
-    const userType = localStorage.getItem('userType');
+    try {
+      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      const userType = localStorage.getItem('userType');
 
-    if (!isLoggedIn || userType !== 'hospital') {
-      navigate('/hospital/login');
-      return;
-    }
+      if (isLoggedIn !== 'true' || userType !== 'hospital') {
+        navigate('/hospital/login', { replace: true });
+        return;
+      }
 
-    const storedHospitalData = localStorage.getItem('hospitalData');
+      const storedHospitalData = localStorage.getItem('hospitalData');
 
-    if (storedHospitalData) {
-      setHospitalData(JSON.parse(storedHospitalData));
-    }
+      if (!storedHospitalData) {
+        console.error('Hospital data not found in localStorage');
+        navigate('/hospital/login', { replace: true });
+        return;
+      }
 
-    const storedRequests = localStorage.getItem('bloodRequests');
+      const parsedData = JSON.parse(storedHospitalData);
 
-    if (storedRequests) {
-      setBloodRequests(JSON.parse(storedRequests));
+      if (!parsedData || !parsedData.hospitalName) {
+        console.error('Invalid hospital data:', parsedData);
+        navigate('/hospital/login', { replace: true });
+        return;
+      }
+
+      setHospitalData(parsedData);
+
+      const storedRequests = localStorage.getItem('bloodRequests');
+
+      if (storedRequests) {
+        const parsedRequests = JSON.parse(storedRequests);
+
+        if (Array.isArray(parsedRequests)) {
+          setBloodRequests(parsedRequests);
+        }
+      }
+    } catch (error) {
+      console.error('Hospital dashboard loading error:', error);
+      navigate('/hospital/login', { replace: true });
+    } finally {
+      setLoading(false);
     }
   }, [navigate]);
 
@@ -214,7 +242,9 @@ const HospitalDashboard: React.FC = () => {
     localStorage.removeItem('userType');
     localStorage.removeItem('hospitalToken');
     localStorage.removeItem('hospitalData');
-    navigate('/');
+    localStorage.removeItem('bloodRequests');
+
+    navigate('/hospital/login', { replace: true });
   };
 
   const handleRequestSubmit = async (e: React.FormEvent) => {
@@ -223,11 +253,12 @@ const HospitalDashboard: React.FC = () => {
     if (
       !newRequest.bloodGroup ||
       !newRequest.quantity ||
+      Number(newRequest.quantity) <= 0 ||
       !newRequest.patientName ||
       !newRequest.contactPerson ||
       !newRequest.contactPhone
     ) {
-      alert('Please fill in all required fields');
+      alert('Please fill in all required fields correctly');
       return;
     }
 
@@ -235,7 +266,7 @@ const HospitalDashboard: React.FC = () => {
 
     if (!token) {
       alert('Hospital authentication token not found. Please log in again.');
-      navigate('/hospital/login');
+      handleLogout();
       return;
     }
 
@@ -243,7 +274,7 @@ const HospitalDashboard: React.FC = () => {
       setIsSubmitting(true);
 
       const response = await axios.post(
-        'https://smart-blood-donation-3wc8.onrender.com/requests/',
+        `${API_URL}/requests/`,
         {
           bloodGroup: newRequest.bloodGroup,
           quantity: Number(newRequest.quantity)
@@ -256,16 +287,21 @@ const HospitalDashboard: React.FC = () => {
       );
 
       const result = response.data.data;
+      const createdRequest = result?.request;
+
+      if (!createdRequest?._id) {
+        throw new Error('Invalid response received from server');
+      }
 
       const request: BloodRequest = {
-        id: result.request._id,
-        bloodGroup: result.request.bloodGroup,
-        quantity: result.request.quantity,
+        id: createdRequest._id,
+        bloodGroup: createdRequest.bloodGroup,
+        quantity: createdRequest.quantity,
         urgency: newRequest.urgency,
         patientName: newRequest.patientName,
         contactPerson: newRequest.contactPerson,
         contactPhone: newRequest.contactPhone,
-        requestedAt: result.request.createdAt,
+        requestedAt: createdRequest.createdAt,
         status: 'Pending'
       };
 
@@ -291,15 +327,19 @@ const HospitalDashboard: React.FC = () => {
       );
 
     } catch (error) {
-     
+      console.error('Blood request error:', error);
+
       if (axios.isAxiosError(error)) {
-        
         alert(
           error.response?.data?.message ||
           'Failed to submit blood request. Please try again.'
         );
       } else {
-        alert('Something went wrong.');
+        alert(
+          error instanceof Error
+            ? error.message
+            : 'Something went wrong.'
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -328,7 +368,8 @@ const HospitalDashboard: React.FC = () => {
       donor.address.toLowerCase().includes(searchFilters.location.toLowerCase());
 
     const matchesAvailability =
-      !searchFilters.availability || donor.availability === searchFilters.availability;
+      !searchFilters.availability ||
+      donor.availability === searchFilters.availability;
 
     return matchesBloodGroup && matchesLocation && matchesAvailability;
   });
@@ -361,12 +402,28 @@ const HospitalDashboard: React.FC = () => {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading your dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!hospitalData) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="text-gray-600 mt-4">Loading your dashboard...</p>
+          <p className="text-gray-700 mb-4">Hospital information is unavailable.</p>
+          <button
+            onClick={() => navigate('/hospital/login')}
+            className="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700"
+          >
+            Return to Login
+          </button>
         </div>
       </div>
     );
@@ -704,7 +761,7 @@ const HospitalDashboard: React.FC = () => {
                         value={newRequest.contactPhone}
                         onChange={(e) => setNewRequest(prev => ({ ...prev, contactPhone: e.target.value }))}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="+1 (555) 123-4567"
+                        placeholder="Contact phone number"
                         required
                       />
                     </div>
@@ -745,25 +802,20 @@ const HospitalDashboard: React.FC = () => {
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {new Date(request.requestedAt).toLocaleDateString()}
                             </td>
-
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-red-600">
                               {request.bloodGroup}
                             </td>
-
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {request.quantity} units
                             </td>
-
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {request.patientName}
                             </td>
-
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getUrgencyColor(request.urgency)}`}>
                                 {request.urgency}
                               </span>
                             </td>
-
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(request.status)}`}>
                                 {request.status}
@@ -783,6 +835,7 @@ const HospitalDashboard: React.FC = () => {
                 )}
               </div>
             )}
+
           </div>
         </div>
 
@@ -827,6 +880,7 @@ const HospitalDashboard: React.FC = () => {
             </div>
           </div>
         </div>
+
       </div>
     </div>
   );
